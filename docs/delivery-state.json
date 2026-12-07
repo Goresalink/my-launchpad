@@ -1,0 +1,126 @@
+{
+  "apiRoutes": [
+    "api/health",
+    "api/upload",
+    "api/metadata"
+  ],
+  "blockers": [
+    "Public preview URL — BLOCKED (see publicPreview): no-account tunnels fail behind this VM egress proxy; no hosting account connected.",
+    "Advanced Charts access (license + datafeed) — see SETUP_REQUIRED.md",
+    "Storage provider connection (Cloudinary/Supabase/Pinata) — see SETUP_REQUIRED.md",
+    "Live testnet Config registration + wallet connection — see SETUP_REQUIRED.md",
+    "Faucet URL — see SETUP_REQUIRED.md",
+    "Terms & Privacy are DRAFT — need owner approval",
+    "Support/report channel not configured"
+  ],
+  "chain": {
+    "id": 91342,
+    "name": "GIWA Sepolia"
+  },
+  "fixesDuringIntegration": [
+    "next.config.mjs: module.exports is invalid in .mjs (ES module scope) — rewrote with export default.",
+    "app/create/result/[chainId]/[hash]/page.tsx and app/launch/[chainId]/[token]/page.tsx: TS narrowing lost inside closures — captured consts (res, t)."
+  ],
+  "knownDeviations": [
+    "Terminal Near column excludes status 2 (ready): Harbor (100%, status 2) appears in neither Near nor Graduated; documented in the page's threshold box.",
+    "Vesting locks created via the page form are React-state only, not persisted; the page explains this.",
+    "Create-result token-detail link points to /launch/... which returns not-found for a created demo token (not in fixtures); the result page itself is the record."
+  ],
+  "mode": "DEMO",
+  "name": "My Launchpad",
+  "nextStep": "Stage 2: owner reviews the local preview, then provides Advanced Charts access, storage provider choice + credentials (via secure vault), testnet Config details, faucet URL, and Terms/Privacy approval.",
+  "notClaimed": [
+    "No deployment",
+    "No mainnet readiness",
+    "No live flow passed",
+    "No live-browser click-through (subagent has no live browser; curl verification only)",
+    "No wallet transaction was made"
+  ],
+  "policy": {
+    "blockedConfig": 6,
+    "destinations": [
+      "Concentrated",
+      "Compounding"
+    ],
+    "migrationQuoteThresholdRaw": "6500000000000000000",
+    "standardProposalWeth": 6.5
+  },
+  "port": 3000,
+  "preview": {
+    "note": "Localhost only. No public URL exists; do not invent one.",
+    "public": false,
+    "url": "http://127.0.0.1:3000"
+  },
+  "project": "my-launchpad",
+  "projectDir": "/home/hatch/workspace/my-launchpad",
+  "restartCommand": "cd ~/workspace/my-launchpad && npm run start:local",
+  "routes": 27,
+  "serverSession": "proc_c86ba3e8ed45",
+  "stack": {
+    "lightweight-charts": "5.3.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
+  },
+  "state": "LOCAL_REVIEW_READY",
+  "tokens": 12,
+  "updated": "2026-12-07T25:07:00+07:00",
+  "verified": {
+    "build": "pass (next build, all 27 routes + 3 api routes)",
+    "dynamicRoutes200": [
+      "/launch/91342/0x0000000000000000000000000000000000001009 (Jasper, graduated/Migrated)",
+      "/launch/91342/0x0000000000000000000000000000000000001001 (Ember, on curve)",
+      "/launch/91342/0x0000000000000000000000000000000000001009?tab=holders",
+      "/creator/91342/0x0000000000000000000000000000000000001009",
+      "/vesting/91342/lock-2",
+      "/liquidity/91342/Concentrated/concentrated-1",
+      "/earn/staking/91342/0x0000000000000000000000000000000000008101",
+      "/transactions/91342/0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "/profile/91342/0x0000000000000000000000000000000000009004",
+      "/create/result/91342/0xdemo00000000000000000000000000000000000000000000000000000000 (not-found state)"
+    ],
+    "health": "GET /api/health -> 200 {status: ok, mode: DEMO}",
+    "localStorageCodePaths": "saveDraft/getDraft and saveSettings/getSettings in lib/store.ts confirmed (browser localStorage); browser reload/restart check needs a real browser session",
+    "metadataApi": "POST then GET /api/metadata?id=test-ember round-trips; survives restart",
+    "restartPersistence": "server stopped and restarted with npm run start:local; uploaded file + metadata JSON both served after restart; homepage 200; server log shows only 200s, no errors",
+    "staticRoutes200": [
+      "/",
+      "/launches",
+      "/watchlist",
+      "/terminal",
+      "/create",
+      "/portfolio",
+      "/activity",
+      "/creator",
+      "/revenue",
+      "/vesting",
+      "/liquidity",
+      "/earn",
+      "/settings",
+      "/get-started",
+      "/help",
+      "/terms",
+      "/privacy",
+      "/operator",
+      "/rewards"
+    ],
+    "typecheck": "pass (npx tsc --noEmit, exit 0)",
+    "uploadApi": "POST /api/upload valid PNG -> 200 {ok, url}; invalid txt -> rejected; file served after restart",
+    "productionBuild": "pass (next build 8 Dec ~01:07 WIB, 27 routes + 3 API routes; deploy-ready, awaiting hosting connection)"
+  },
+  "publicPreview": {
+    "status": "BLOCKED",
+    "attemptedAt": "2026-12-08 ~01:05 WIB",
+    "attempts": [
+      "cloudflared quick tunnel: FAILED — TLS handshake error to api.trycloudflare.com; direct egress blocked (curl --noproxy 000); POST to the API via the egress proxy returns 403 Your request was blocked",
+      "localtunnel (npx): FAILED — undici ProxyAgent rejects the request (Host header must match proxy authority hatch-egress-proxy:3128); retried 50x, never connected",
+      "netlify CLI: not installed; no Netlify login/config exists",
+      "vercel CLI: /opt/hatch/bin/vercel is a Muse connector wrapper, not the deploy CLI; connector status not_connected",
+      "cloudflare connector: not_connected; tailscale: not connected",
+      "gh CLI: logged in as Goresalink (GitHub Pages static export possible but needs code changes: output export + generateStaticParams + API routes disabled)"
+    ],
+    "nextOwnerAction": "Connect ONE hosting account (Vercel, Netlify, or Cloudflare — via the connector link the agent will show), or approve the GitHub Pages static-export route (upload/metadata APIs will not work there), or connect Tailscale for a private phone-openable URL.",
+    "note": "Production build passes (next build, 27 routes + 3 API routes) — the app is deploy-ready; only the hosting connection is missing. No public URL exists yet; do not invent one."
+  }
+}

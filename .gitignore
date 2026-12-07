@@ -1,0 +1,10 @@
+# My Launchpad — local DEMO
+node_modules
+.next
+out
+.env*
+!.env.example
+# Token metadata saved by the local DEMO API (keep the directory itself).
+data/metadata/*.json
+# DEMO upload files are kept locally in public/uploads and are not shared.
+public/uploads/*
