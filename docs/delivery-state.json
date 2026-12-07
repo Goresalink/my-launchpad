@@ -5,9 +5,12 @@
     "api/metadata"
   ],
   "blockers": [
+    "No Config approved yet — owner must select one in Operator setup (candidates #21, #83, #169 Concentrated; #170 Compounding) — see docs/graduation-policy-coverage.json",
+    "Compounding candidates (#170, #171): destination-base validation needs the SDK compounding sizing path, not yet executed",
+    "No on-chain Config registration authorized; no transaction sent",
     "Advanced Charts access (license + datafeed) — see SETUP_REQUIRED.md",
     "Storage provider connection (Cloudinary/Supabase/Pinata) — see SETUP_REQUIRED.md",
-    "Live testnet Config registration + wallet connection — see SETUP_REQUIRED.md",
+    "WalletConnect needs a Reown project ID (owner action); injected wallets work in TESTNET mode",
     "Faucet URL — see SETUP_REQUIRED.md",
     "Terms & Privacy are DRAFT — need owner approval",
     "Support/report channel not configured"
@@ -25,22 +28,25 @@
     "Vesting locks created via the page form are React-state only, not persisted; the page explains this.",
     "Create-result token-detail link points to /launch/... which returns not-found for a created demo token (not in fixtures); the result page itself is the record."
   ],
-  "mode": "DEMO",
+  "mode": "DEMO + TESTNET (live reads, read-only)",
   "name": "My Launchpad",
-  "nextStep": "Stage 2: owner reviews the local preview, then provides Advanced Charts access, storage provider choice + credentials (via secure vault), testnet Config details, faucet URL, and Terms/Privacy approval.",
+  "nextStep": "Stage 2 done for reads. Owner: open the public preview, switch to TESTNET mode, connect an injected wallet, review the five Config candidates in Operator setup and select one. Then: Advanced Charts access, storage provider choice + credentials (via secure vault), faucet URL, Terms/Privacy approval. A live create transaction and any new Config registration each need a separate explicit approval.",
   "notClaimed": [
     "Public preview is a static GitHub Pages export (DEMO only) — not a full hosted deployment with APIs/storage/workers; upload/metadata APIs do not run there",
     "No mainnet readiness",
     "No live flow passed",
     "No live-browser click-through (subagent has no live browser; curl verification only)",
-    "No wallet transaction was made"
+    "No wallet transaction was made",
+    "No live launch created; no Config registered on-chain"
   ],
   "policy": {
     "blockedConfig": 6,
+    "correction": "Stage 1 wrongly named Config #11 as the ready 6.5 WETH standard. Live Config #11 is a 0.0005 WETH Compounding test Config (totalSupply 2e15). STANDARD_PROPOSAL is corrected: configId null, status proposed. Candidates #21/#83/#169 (Concentrated) fully reconciled; #170 curve-reconciled, compounding destination unvalidated; #171 not qualified.",
     "destinations": [
       "Concentrated",
       "Compounding"
     ],
+    "liveCandidates": [83, 21, 169, 170],
     "migrationQuoteThresholdRaw": "6500000000000000000",
     "standardProposalWeth": 6.5
   },
@@ -56,15 +62,17 @@
   "routes": 27,
   "serverSession": "proc_c86ba3e8ed45",
   "stack": {
+    "@ammora-protocol/sdk": "0.3.9",
     "lightweight-charts": "5.3.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "viem": "2.58.10"
   },
-  "state": "LOCAL_REVIEW_READY",
+  "state": "STAGE2_LIVE_READS",
   "tokens": 12,
-  "updated": "2026-12-08T01:47:00+07:00",
+  "updated": "2026-12-08T02:00:00+07:00",
   "verified": {
     "build": "pass (next build, all 27 routes + 3 api routes)",
     "dynamicRoutes200": [
@@ -107,6 +115,8 @@
     "typecheck": "pass (npx tsc --noEmit, exit 0)",
     "uploadApi": "POST /api/upload valid PNG -> 200 {ok, url}; invalid txt -> rejected; file served after restart",
     "productionBuild": "pass (next build 8 Dec ~01:07 WIB, 27 routes + 3 API routes; deploy-ready, awaiting hosting connection)",
+    "stage2LiveReads": "Verified 8 Dec ~02:00 WIB via lib/live.ts (same code the app uses): fetchLiveDeployment ok — chain 91342, finalized block 43325548, nextConfigId 172, core verified, WETH Wrapped Ether 18 decimals; fetchLiveConfig(83) ok — enabled, hash 0x6fe5030c…, threshold 6500000000000000000, mode 0; fetchLiveCurveState(KILN 0x5DBf…) ok — configId 6, status 2 ReadyToMigrate, baseReserve 2, quoteReserve 50000000000000001, canonical pool 0x0, block 43325548. All reads client-side, so the static export keeps working; no fallback to fixtures.",
+    "stage2Reconciliation": "171 configs read at finalized block 43324417 (docs/live-configs.json). Five configs have the exact 6.5 WETH threshold: #21, #83, #169 fully reconciled (curve + destination, exact rational arithmetic, tolerance 2 raw units); #170 curve-reconciled, Compounding destination unvalidated; #171 not qualified (curve sells 800,000 vs 844,430.769 allocation). Config #6 verified live: hash matches brief, threshold 0.05 WETH, enabled FALSE at block 43324417. Config #10/#11 are 0.0005 WETH test Configs. Full detail: docs/graduation-policy-coverage.json; sources pinned: docs/source-lock.json.",
     "publicPages": "LIVE 8 Dec ~01:45 WIB: https://goresalink.github.io/my-launchpad/ — home 200 (x3 probes), /create/ 200, /operator/ 200, /terminal/ 200, /launch/91342/0x0000000000000000000000000000000000001001/ 200; JS/CSS chunks under /my-launchpad/_next/ 200 after .nojekyll fix (Jekyll was ignoring _next/); Pages status 'built'; curl verification only, no live-browser click-through"
   },
   "publicPreview": {
@@ -126,6 +136,7 @@
     "limitations": [
       "Static only: /api/upload and /api/metadata do not run on Pages; Create upload falls back to browser-local draft preview with an honest notice",
       "DEMO mode, 12 fictional tokens, sample data only, no wallet, no transactions",
+      "TESTNET mode (added Stage 2): live read-only SDK reads from GIWA Sepolia work on the public preview (deployment verification, Config list, curve lookup, balances); injected-wallet connect works; no transaction is sent and live Create stays disabled until the owner selects a Config and a live create is explicitly approved",
       "Local dev preview (http://127.0.0.1:3000) keeps full APIs"
     ],
     "note": "Earlier tunnel attempts failed (egress proxy blocks Cloudflare quick tunnel and localtunnel); GitHub Pages was the owner-chosen route (approved 8 Dec 01:08 WIB), publish approved 8 Dec 01:42 WIB."

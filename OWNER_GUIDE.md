@@ -1,4 +1,4 @@
-# My Launchpad — Owner Guide (Stage 1 DEMO)
+# My Launchpad — Owner Guide (Stage 1 DEMO + Stage 2 TESTNET reads)
 
 Plain-language guide. No terminal commands here — your operator runs them.
 
@@ -44,6 +44,56 @@ one: 12 fictional tokens, sample data only, no wallet, no real transactions.
 The local preview on this computer (http://127.0.0.1:3000) still works and
 still has the full upload/metadata features. Both show the same DEMO data.
 
+## Stage 2 — TESTNET mode: live reads from GIWA Sepolia (8 December 2026)
+
+Next to the scenario selector at the top of every page there is now a
+**Mode** switch: **DEMO** or **TESTNET**.
+
+- **DEMO** is what you had before: 12 made-up tokens, sample data only.
+- **TESTNET** reads the real Ammora system on the GIWA Sepolia testnet
+  (chain 91342) through the real Ammora SDK — live, read-only. It shows
+  the live deployment (registry, factory, fee policy), the live Config
+  list, any launch curve's live state by address, and any address's ETH +
+  WETH balances. If the live read fails, the page says so plainly — it
+  never silently shows sample data as if it were live.
+- **Nothing in TESTNET mode sends a transaction.** No token is created,
+  no Config is registered, and no money moves. A live launch needs two
+  more steps that are both still missing: you select a Config in
+  Operator → Setup, and you give a separate explicit approval for the
+  live create transaction.
+
+### A correction from Stage 1 (please read)
+
+Stage 1 said Config #11 was the ready 6.5 WETH standard. That was
+**wrong**. The real Config #11 is a tiny **0.0005 WETH test Config**.
+The 6.5 WETH standard now has **no approved Config**. Five real Configs
+were checked live and do match 6.5 WETH exactly: **#83 (best), #21,
+#169** (fully checked), **#170** (curve checked; its Compounding
+destination still needs one more check), and **#171 — not qualified**,
+do not pick it. You choose one in Operator → Setup. The full numbers
+are in the Setup tab and in `docs/graduation-policy-coverage.json`.
+
+### The "Connect wallet" button (TESTNET mode)
+
+In TESTNET mode the button actually works with an **injected wallet**
+(MetaMask, BitKeep, or another wallet browser on your phone). It shows
+your address and asks you to switch to GIWA Sepolia if you are on the
+wrong network. It never asks for your seed phrase. WalletConnect (QR
+code) is not available yet — it needs a Reown project ID, which is an
+owner action.
+
+### Operator → Setup tab (new)
+
+A guided setup page: (1) switch to TESTNET, (2) connect your wallet,
+(3) the quote asset WETH (already verified live), (4) check any
+address's ETH + WETH balance, (5) **choose the launch Config** — the
+table shows each candidate's sale size, who receives partner fees, the
+creator fee share, and its live on-chain state, (6) who receives fees
+and how the token-release (vesting) schedule works — both are fixed by
+the Config you pick and cannot be changed after a launch starts. Until
+all steps are done, live Create stays disabled and the page tells you
+exactly which step is missing.
+
 ## What you can click
 
 - **Discover (home page)** — featured tokens at the top, a market summary,
@@ -78,9 +128,14 @@ still has the full upload/metadata features. Both show the same DEMO data.
   position; the rest honestly say no position in the demo.
 - **Activity** — the demo activity journal; you can download it as a JSON
   file.
-- **Operator** — the control panel. Tabs at the top: Overview, Launches,
-  Config, Capabilities, Data health, Reconciliation, Branding, Reports,
-  Deployment, Media & storage. The Deployment tab has a "Dry run (DEMO)"
+- **Operator** — the control panel. Tabs at the top: Overview, **Setup** (new,
+  Stage 2 — the guided owner setup: mode, wallet, quote asset, balances,
+  Config selection, fee recipients and release schedule), Launches, Config,
+  Capabilities, Data health, Reconciliation, Branding, Reports, Deployment,
+  Media & storage. The Configs tab now shows the live-verified 6.5 WETH
+  candidates and re-checks them on-chain in TESTNET mode; the Data health
+  tab shows the live chain head and a live curve lookup (the affected KILN
+  curve is prefilled). The Deployment tab has a "Dry run (DEMO)"
   button — the demo **cannot** deploy anything. Media & storage shows
   Local storage as Ready; Cloudinary, Supabase and Pinata say "No
   credentials configured" until Stage 2 connects one.
@@ -95,6 +150,14 @@ still has the full upload/metadata features. Both show the same DEMO data.
   and Privacy are marked **DRAFT — not approved**; they need your approval
   before they mean anything.
 
+## The mode switcher (new, Stage 2)
+
+Next to the scenario selector there is a **Mode** selector: DEMO or
+TESTNET. DEMO shows the sample data. TESTNET reads the live GIWA Sepolia
+testnet through the real Ammora SDK (read-only) and shows a TESTNET label
+in the banner and next to the logo. Live reads never silently fall back
+to sample data — if a read fails, the page says it failed.
+
 ## The scenario switcher
 
 At the top of every page there is a scenario selector: Visitor, Holder,
@@ -104,8 +167,10 @@ real authority and never connects a wallet.
 
 ## The "Connect wallet" button
 
-It always shows a disconnected / demo state. It does not connect a wallet
-in this preview, and it never pretends to.
+In DEMO mode it always shows a disconnected / demo state. In TESTNET mode
+it connects an injected wallet (MetaMask, BitKeep, …), shows your address,
+and asks you to switch to GIWA Sepolia if needed. It never asks for your
+seed phrase, and it never sends a transaction by itself.
 
 ## What survives a restart
 
@@ -136,8 +201,11 @@ The preview runs from the project folder
 the preview server may have stopped — ask your operator to start it again
 with that command.
 
-## What is still missing (Stage 2)
+## What is still missing (after Stage 2)
 
-See `SETUP_REQUIRED.md`: the real TradingView Advanced Charts, a cloud
-storage provider for images, the real testnet configuration, and a faucet
-link. None of those are needed to review this preview.
+See `SETUP_REQUIRED.md`. Still needed from you: pick a launch Config in
+Operator → Setup; Advanced Charts access; a cloud storage provider;
+a faucet link; Terms & Privacy approval; a support/report channel; and —
+only if you want WalletConnect — a Reown project ID. A live create
+transaction and any new Config registration each need your separate
+explicit approval. None of those are needed to review this preview.

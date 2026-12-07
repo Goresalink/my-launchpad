@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { getScenario, setScenario, type Settings } from "@/lib/store";
 import type { Scenario } from "@/lib/types";
 import { CHAIN_NAME } from "@/lib/fixtures";
+import { getAppMode, setAppMode, type AppMode } from "@/lib/live";
+import { useInjectedWallet, shortAddress } from "@/components/WalletConnect";
 
 const NAV = [
   { href: "/", label: "Discover" },
@@ -28,14 +30,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [scenario, setScenarioState] = useState<Scenario>("visitor");
+  const [mode, setModeState] = useState<AppMode>("demo");
   const [walletOpen, setWalletOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const { wallet, connect, disconnect, switchToGiwaSepolia } = useInjectedWallet();
 
   useEffect(() => {
     setScenarioState(getScenario());
+    setModeState(getAppMode());
     const onChange = () => setScenarioState(getScenario());
+    const onMode = () => setModeState(getAppMode());
     window.addEventListener("ml-scenario", onChange);
-    return () => window.removeEventListener("ml-scenario", onChange);
+    window.addEventListener("ml-mode", onMode);
+    return () => {
+      window.removeEventListener("ml-scenario", onChange);
+      window.removeEventListener("ml-mode", onMode);
+    };
   }, []);
 
   function submitSearch(e: React.FormEvent) {
@@ -46,14 +56,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <div className="demo-banner">
-        <strong>DEMO preview</strong> — sample data only. No wallet is connected, no real
-        transactions happen here. Network: {CHAIN_NAME} (testnet).
+        {mode === "testnet" ? (
+          <>
+            <strong>TESTNET mode</strong> — live reads from GIWA Sepolia via the real
+            Ammora SDK. No transaction is sent from this preview; live actions stay
+            disabled until the owner completes setup. Network: {CHAIN_NAME} (testnet).
+          </>
+        ) : (
+          <>
+            <strong>DEMO preview</strong> — sample data only. No wallet is connected, no real
+            transactions happen here. Network: {CHAIN_NAME} (testnet).
+          </>
+        )}
       </div>
       <header className="header">
         <div className="header-inner">
           <Link href="/" className="brand">
             <span className="brand-mark">M</span> My Launchpad{" "}
-            <span className="mode-chip">DEMO</span>
+            <span className="mode-chip">{mode === "testnet" ? "TESTNET" : "DEMO"}</span>
           </Link>
           <nav className="nav" aria-label="Main">
             {NAV.map((n) => (
@@ -73,6 +93,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label="Search tokens"
               />
             </form>
+            <label className="small muted" htmlFor="mode">
+              Mode
+            </label>
+            <select
+              id="mode"
+              className="input"
+              style={{ width: 110 }}
+              value={mode}
+              onChange={(e) => setAppMode(e.target.value as AppMode)}
+              title="DEMO uses sample data only. TESTNET reads live GIWA Sepolia data via the real Ammora SDK (read-only)."
+            >
+              <option value="demo">DEMO</option>
+              <option value="testnet">TESTNET</option>
+            </select>
             <label className="small muted" htmlFor="scenario">
               Preview as
             </label>
@@ -93,7 +127,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               Create
             </Link>
             <button className="btn" onClick={() => setWalletOpen(true)}>
-              Connect wallet
+              {wallet.connected && wallet.address
+                ? shortAddress(wallet.address)
+                : "Connect wallet"}
             </button>
           </div>
         </div>
@@ -115,17 +151,74 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           }}
           onClick={() => setWalletOpen(false)}
         >
-          <div className="card" style={{ maxWidth: 420, margin: 16 }} onClick={(e) => e.stopPropagation()}>
+          <div className="card" style={{ maxWidth: 460, margin: 16 }} onClick={(e) => e.stopPropagation()}>
             <h2>Connect wallet</h2>
-            <p>
-              This is the <strong>DEMO preview</strong>. No wallet is connected and no
-              connection is attempted here — the preview works without one.
-            </p>
-            <p className="small muted">
-              In the live testnet mode, this dialog will offer injected wallets and
-              WalletConnect, show the {CHAIN_NAME} network, and ask you to switch
-              networks if needed. Your seed phrase is never requested.
-            </p>
+            {mode === "demo" ? (
+              <>
+                <p>
+                  This is the <strong>DEMO preview</strong>. No wallet is connected and no
+                  connection is attempted here — the preview works without one.
+                </p>
+                <p className="small muted">
+                  Switch to TESTNET mode (top bar) to connect a real injected wallet on
+                  GIWA Sepolia. Your seed phrase is never requested.
+                </p>
+              </>
+            ) : wallet.connected && wallet.address ? (
+              <>
+                <p>
+                  Connected: <span className="mono">{wallet.address}</span>
+                </p>
+                <p>
+                  Network:{" "}
+                  {wallet.onGiwaSepolia
+                    ? "GIWA Sepolia (91342) — correct network"
+                    : `chain ${wallet.chainId ?? "?"} — wrong network`}
+                </p>
+                {!wallet.onGiwaSepolia && (
+                  <p>
+                    <button className="btn btn-primary" onClick={switchToGiwaSepolia}>
+                      Switch to GIWA Sepolia
+                    </button>
+                  </p>
+                )}
+                <p className="small muted">
+                  Read-only connection. No transaction is sent from this dialog. Live
+                  actions stay disabled until the owner completes setup in{" "}
+                  <Link href="/operator?tab=setup" onClick={() => setWalletOpen(false)}>
+                    Operator setup
+                  </Link>
+                  .
+                </p>
+                <p>
+                  <button className="btn" onClick={disconnect}>
+                    Disconnect (this tab)
+                  </button>
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  TESTNET mode — connect an <strong>injected wallet</strong> (MetaMask,
+                  BitKeep, or another EIP-1193 wallet) on GIWA Sepolia. Your seed phrase
+                  is never requested.
+                </p>
+                {wallet.error && (
+                  <div className="notice notice-warn">
+                    <p style={{ margin: 0 }}>{wallet.error}</p>
+                  </div>
+                )}
+                <p>
+                  <button className="btn btn-primary" onClick={connect}>
+                    Connect injected wallet
+                  </button>
+                </p>
+                <p className="small muted">
+                  WalletConnect (QR) is not available yet — it needs a Reown project ID,
+                  which is an owner action. See Operator setup.
+                </p>
+              </>
+            )}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <Link href="/get-started" className="btn" onClick={() => setWalletOpen(false)}>
                 How connecting works

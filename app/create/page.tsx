@@ -6,6 +6,8 @@ import { CHAIN_ID } from "@/lib/fixtures";
 import { BLOCKED_CONFIG, DESTINATIONS, STANDARD_PROPOSAL, TEST_PROFILES } from "@/lib/policy";
 import { clearDraft, getDraft, saveDraft } from "@/lib/store";
 import { IS_STATIC_EXPORT } from "@/lib/static";
+import { getAppMode, getSelectedConfigId, type AppMode } from "@/lib/live";
+import Link from "next/link";
 import type { Destination, TokenDraft } from "@/lib/types";
 
 const STEPS = ["Details & image", "Launch policy", "Allocations", "First buy", "Review"] as const;
@@ -55,6 +57,21 @@ export default function CreatePage() {
   const [draft, setDraft] = useState<TokenDraft>(EMPTY_DRAFT);
   const [restored, setRestored] = useState(false);
   const [policy, setPolicy] = useState<"standard" | "test">("standard");
+  const [mode, setMode] = useState<AppMode>("demo");
+  const [selectedConfig, setSelectedConfig] = useState<number | null>(null);
+
+  useEffect(() => {
+    setMode(getAppMode());
+    setSelectedConfig(getSelectedConfigId());
+    const onMode = () => setMode(getAppMode());
+    const onConfig = () => setSelectedConfig(getSelectedConfigId());
+    window.addEventListener("ml-mode", onMode);
+    window.addEventListener("ml-selected-config", onConfig);
+    return () => {
+      window.removeEventListener("ml-mode", onMode);
+      window.removeEventListener("ml-selected-config", onConfig);
+    };
+  }, []);
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -197,12 +214,23 @@ export default function CreatePage() {
   return (
     <div>
       <h1>
-        Create a token <span className="mode-chip">DEMO</span>
+        Create a token <span className="mode-chip">{mode === "testnet" ? "TESTNET" : "DEMO"}</span>
       </h1>
-      <p className="muted">
-        A guided 5-step launch. Everything here is a DEMO simulation — no real token is
-        created and nothing is broadcast.
-      </p>
+      {mode === "testnet" ? (
+        <p className="muted">
+          TESTNET mode: this page still only <strong>simulates</strong> a launch — no
+          real token is created and nothing is broadcast. A live launch needs a
+          Config selected in{" "}
+          <Link href="/operator?tab=setup">Operator setup</Link>
+          {selectedConfig !== null ? ` (Config #${selectedConfig} selected)` : " (none selected yet)"}{" "}
+          plus an explicit live-create approval, which is not wired yet.
+        </p>
+      ) : (
+        <p className="muted">
+          A guided 5-step launch. Everything here is a DEMO simulation — no real token is
+          created and nothing is broadcast.
+        </p>
+      )}
 
       {restored && (
         <div className="notice notice-success">
@@ -420,8 +448,8 @@ export default function CreatePage() {
               onChange={() => setPolicy("standard")}
             />{" "}
             <strong>{STANDARD_PROPOSAL.label} — recommended</strong>
-            <span className="badge badge-graduated" style={{ marginLeft: 8 }}>
-              Ready
+            <span className="badge badge-near" style={{ marginLeft: 8 }}>
+              Proposed — no Config approved
             </span>
             <dl className="kv" style={{ marginTop: 8 }}>
               <dt>Target</dt>
@@ -429,7 +457,12 @@ export default function CreatePage() {
               <dt>Trigger</dt>
               <dd>{STANDARD_PROPOSAL.trigger}</dd>
               <dt>Config</dt>
-              <dd>Config #{STANDARD_PROPOSAL.configId}</dd>
+              <dd>
+                {STANDARD_PROPOSAL.configId === null
+                  ? "None approved yet — select a Config in Operator setup"
+                  : `Config #${STANDARD_PROPOSAL.configId}`}
+                {selectedConfig !== null ? ` (selected: Config #${selectedConfig})` : ""}
+              </dd>
               <dt>Note</dt>
               <dd>{STANDARD_PROPOSAL.note}</dd>
             </dl>

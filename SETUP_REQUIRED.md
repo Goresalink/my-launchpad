@@ -32,19 +32,38 @@ an owner/operator action for Stage 2.
   repo, or `NEXT_PUBLIC` variables. Then wire `/api/upload` and
   `/api/metadata` to that provider.
 
-## 3. Testnet configuration — SETUP_REQUIRED
+## 3. Testnet configuration — LIVE READS DONE (Stage 2); Config selection pending
 
-- What the demo has: chain 91342 (GIWA Sepolia), registry
-  `0x6d043014972b87406C4757a5f2d655A24e0b0aF9`, and Config #6
-  (hash `0x6048908774397e0691bb0e19f72dabb790eb0d892d6081d3622b39e7f738e667`)
-  shown as **BLOCKED for new launches** even if enabled — this is DEMO
-  copy only; nothing is registered on-chain.
-- What is missing: a live testnet deployment (registry + factory +
-  Config registration), a wallet connection (WalletConnect/Reown), and
-  on-chain reads/writes.
-- Owner action: confirm the testnet deployment details and the Config to
-  register for new launches; provide wallet-connect project credentials
-  via the secure vault. New-launch recommendation stays **6.5 WETH**
+- What is now live (Stage 2, 8 Dec 2026): the real Ammora SDK
+  (`@ammora-protocol/sdk` 0.3.9, viem 2.58.10) is installed and wired into
+  the app behind a clearly labeled **TESTNET** mode (top bar). The app reads
+  GIWA Sepolia (chain 91342, RPC https://sepolia-rpc.giwa.io) client-side,
+  so the GitHub Pages static preview keeps working. Verified live:
+  deployment core contracts, 171 Configs at finalized block 43324417,
+  nextConfigId 172, WETH `0x4200…0006` (Wrapped Ether, 18 decimals),
+  Config #6 hash matches the brief and is **enabled: false** (blocked for
+  new launches), and the affected KILN curve
+  `0x5DBf2731BF5F62Db48fF01f71c1cec87A6D49384` (status ReadyToMigrate,
+  baseReserve 2, quoteReserve 0.05 WETH, no canonical pool). Sources are
+  pinned in `docs/source-lock.json`; the reconciliation is in
+  `docs/graduation-policy-coverage.json`.
+- **Correction:** Stage 1 wrongly named Config #11 as the ready 6.5 WETH
+  standard. Live Config #11 is a **0.0005 WETH test Config** (Compounding).
+  The standard proposal now has **no approved Config**. Five live
+  candidates reconcile to exactly 6.5 WETH: **#83 (best), #21, #169**
+  (Concentrated, fully reconciled), **#170** (Compounding, curve
+  reconciled, destination-base validation still open), **#171 — not
+  qualified** (curve capacity below its sale allocation).
+- What is missing: the owner's **Config selection** (in Operator → Setup
+  tab), a live create transaction (needs a separate explicit approval),
+  and — only if none of the five Configs fits — a new Config registration
+  on-chain (also a separate approval; nothing registered yet).
+- Wallet: injected wallets (MetaMask, BitKeep, …) connect in TESTNET mode
+  and can switch to GIWA Sepolia. WalletConnect (QR) still needs a Reown
+  project ID.
+- Owner action: review the five candidates in Operator setup and select
+  one; provide wallet-connect project credentials via the secure vault if
+  WalletConnect is wanted. New-launch recommendation stays **6.5 WETH**
   (`migrationQuoteThresholdRaw` "6500000000000000000").
 
 ## 4. Faucet link — SETUP_REQUIRED
@@ -54,13 +73,12 @@ an owner/operator action for Stage 2.
 - Owner action: provide the official GIWA Sepolia faucet URL so the Get
   started page can link it.
 
-## 5. Public preview URL — SETUP_REQUIRED
+## 5. Public preview URL — LIVE (Stage 1, 8 Dec 2026)
 
-- What the demo has: the dev server binds `127.0.0.1:3000` — reachable
-  only on the machine that runs it. **There is no public URL.**
-- Owner action: decide how the preview should be exposed (deploy to a
-  host, or a tunnel for review). Do not invent a public URL for this
-  preview.
+- The public preview is live at **https://goresalink.github.io/my-launchpad/**
+  (GitHub Pages, static export). Stage 2 added a TESTNET mode to it (live
+  read-only SDK reads work there; see section 3). The local dev server
+  (http://127.0.0.1:3000) keeps the full upload/metadata APIs.
 
 ## 6. Terms & Privacy approval — SETUP_REQUIRED
 

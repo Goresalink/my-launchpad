@@ -4,13 +4,35 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ACTIVITY, CHAIN_ID, LOCKS, POSITIONS, REVENUE, TOKENS } from "@/lib/fixtures";
-import { BLOCKED_CONFIG, STANDARD_PROPOSAL, TEST_PROFILES } from "@/lib/policy";
+import { BLOCKED_CONFIG, LIVE_CANDIDATES, STANDARD_PROPOSAL, TEST_PROFILES } from "@/lib/policy";
 import { fmtUsd, fmtWeth, shortAddr } from "@/lib/format";
 import { IS_STATIC_EXPORT } from "@/lib/static";
 import { phaseLabel } from "@/lib/policy";
+import {
+  fetchAddressBalances,
+  fetchLiveConfig,
+  fetchLiveCurveState,
+  fetchLiveDeployment,
+  getAppMode,
+  getSelectedConfigId,
+  GIWA_SEPOLIA_CHAIN_ID,
+  isAddress,
+  KILN_CURVE_ADDRESS,
+  setAppMode,
+  setSelectedConfigId,
+  WETH_ADDRESS,
+  type LiveConfigSummary,
+  type LiveCurveState,
+  type LiveResult,
+  type DeploymentLive,
+  type AddressBalances,
+  type AppMode,
+} from "@/lib/live";
+import { useInjectedWallet, shortAddress } from "@/components/WalletConnect";
 
 const TABS = [
   { value: "overview", label: "Overview" },
+  { value: "setup", label: "Setup" },
   { value: "launches", label: "Launches" },
   { value: "configs", label: "Configs / fees" },
   { value: "capabilities", label: "Capabilities" },
@@ -70,6 +92,79 @@ function OperatorInner() {
   const [dryRun, setDryRun] = useState<string | null>(null);
   const [storageNote, setStorageNote] = useState<string | null>(null);
 
+  // ---- TESTNET live state (client-side SDK reads; never falls back to fixtures)
+  const [mode, setMode] = useState<AppMode>("demo");
+  const [selectedConfig, setSelectedConfig] = useState<number | null>(null);
+  const [deployment, setDeployment] = useState<LiveResult<DeploymentLive> | null>(null);
+  const [deploymentLoading, setDeploymentLoading] = useState(false);
+  const [liveConfigs, setLiveConfigs] = useState<Record<number, LiveResult<LiveConfigSummary>>>({});
+  const [curveAddress, setCurveAddress] = useState<string>(KILN_CURVE_ADDRESS);
+  const [curve, setCurve] = useState<LiveResult<LiveCurveState> | null>(null);
+  const [curveLoading, setCurveLoading] = useState(false);
+  const [balanceAddress, setBalanceAddress] = useState("");
+  const [balances, setBalances] = useState<LiveResult<AddressBalances> | null>(null);
+  const [balancesLoading, setBalancesLoading] = useState(false);
+  const { wallet, connect, disconnect, switchToGiwaSepolia } = useInjectedWallet();
+
+  async function loadDeployment() {
+    setDeploymentLoading(true);
+    setDeployment(await fetchLiveDeployment());
+    setDeploymentLoading(false);
+  }
+
+  async function loadLiveConfigs() {
+    const ids = [6, 10, 11, ...LIVE_CANDIDATES.map((c) => c.configId)];
+    const results = await Promise.all(ids.map((id) => fetchLiveConfig(id)));
+    const next: Record<number, LiveResult<LiveConfigSummary>> = {};
+    ids.forEach((id, i) => {
+      next[id] = results[i];
+    });
+    setLiveConfigs(next);
+  }
+
+  async function loadCurve() {
+    if (!isAddress(curveAddress)) {
+      setCurve({ ok: false, data: null, asOfBlock: null, error: "Enter a valid 0x address (40 hex characters).", fetchedAt: new Date().toISOString() });
+      return;
+    }
+    setCurveLoading(true);
+    setCurve(await fetchLiveCurveState(curveAddress));
+    setCurveLoading(false);
+  }
+
+  async function loadBalances() {
+    if (!isAddress(balanceAddress)) {
+      setBalances({ ok: false, data: null, asOfBlock: null, error: "Enter a valid 0x address (40 hex characters).", fetchedAt: new Date().toISOString() });
+      return;
+    }
+    setBalancesLoading(true);
+    setBalances(await fetchAddressBalances(balanceAddress));
+    setBalancesLoading(false);
+  }
+
+  useEffect(() => {
+    setMode(getAppMode());
+    setSelectedConfig(getSelectedConfigId());
+    const onMode = () => setMode(getAppMode());
+    const onConfig = () => setSelectedConfig(getSelectedConfigId());
+    window.addEventListener("ml-mode", onMode);
+    window.addEventListener("ml-selected-config", onConfig);
+    return () => {
+      window.removeEventListener("ml-mode", onMode);
+      window.removeEventListener("ml-selected-config", onConfig);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode === "testnet" && (tab === "setup" || tab === "configs" || tab === "data")) {
+      void loadDeployment();
+      void loadLiveConfigs();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, tab]);
+
+  const liveReady = mode === "testnet" && wallet.connected && wallet.onGiwaSepolia && selectedConfig !== null;
+
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem("ml-branding");
@@ -99,6 +194,215 @@ function OperatorInner() {
           </Link>
         ))}
       </div>
+
+      {tab === "setup" && (
+        <div>
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Operator setup — TESTNET (GIWA Sepolia)</h2>
+            <p className="small muted">
+              Guided setup for the owner choices. Nothing here sends a transaction.
+              Each step shows its real state; a missing step keeps the affected live
+              action disabled with the next step named. Your seed phrase is never
+              requested.
+            </p>
+            <dl className="kv">
+              <dt>1. Mode</dt>
+              <dd>
+                {mode === "testnet" ? (
+                  <span className="badge badge-graduated">TESTNET — live reads on</span>
+                ) : (
+                  <>
+                    <span className="badge badge-muted">DEMO — sample data only</span>{" "}
+                    <button className="btn" onClick={() => setAppMode("testnet")}>
+                      Switch to TESTNET
+                    </button>
+                  </>
+                )}
+              </dd>
+              <dt>2. Wallet</dt>
+              <dd>
+                {wallet.connected && wallet.address ? (
+                  <>
+                    <span className="mono">{shortAddress(wallet.address)}</span>{" "}
+                    {wallet.onGiwaSepolia ? (
+                      <span className="badge badge-graduated">GIWA Sepolia (91342)</span>
+                    ) : (
+                      <>
+                        <span className="badge badge-danger">Wrong network (chain {wallet.chainId})</span>{" "}
+                        <button className="btn" onClick={switchToGiwaSepolia}>
+                          Switch to GIWA Sepolia
+                        </button>
+                      </>
+                    )}{" "}
+                    <button className="btn" onClick={disconnect}>
+                      Disconnect (this tab)
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="badge badge-muted">Not connected</span>{" "}
+                    <button className="btn btn-primary" onClick={connect} disabled={mode !== "testnet"}>
+                      Connect injected wallet
+                    </button>{" "}
+                    {mode !== "testnet" && <span className="small muted">Switch to TESTNET first.</span>}
+                  </>
+                )}
+                {wallet.error && <p className="small" style={{ color: "#b3261e" }}>{wallet.error}</p>}
+                <p className="small muted">
+                  Injected wallets only (MetaMask, BitKeep, …). WalletConnect (QR) needs a
+                  Reown project ID — owner action, not configured yet.
+                </p>
+              </dd>
+              <dt>3. Quote asset</dt>
+              <dd>
+                WETH <span className="mono small">{WETH_ADDRESS}</span> — verified live on
+                GIWA Sepolia: name “Wrapped Ether”, symbol WETH, 18 decimals
+                {deployment?.ok && deployment.data
+                  ? ` (re-checked at block ${deployment.data.finalizedBlock.toString()})`
+                  : " (last verified 2026-12-08, block 43324417)"}.
+                New launches quote in WETH.
+              </dd>
+              <dt>4. Balances (read-only)</dt>
+              <dd>
+                <input
+                  className="input"
+                  style={{ width: "100%", maxWidth: 420 }}
+                  placeholder="0x… address to check (ETH + WETH)"
+                  value={balanceAddress}
+                  onChange={(e) => setBalanceAddress(e.target.value)}
+                />{" "}
+                <button className="btn" onClick={() => void loadBalances()} disabled={mode !== "testnet" || balancesLoading}>
+                  {balancesLoading ? "Checking…" : "Check balances"}
+                </button>
+                {balances && balances.ok && balances.data && (
+                  <p className="small mono">
+                    ETH {Number(balances.data.ethRaw) / 1e18} · WETH {Number(balances.data.wethRaw) / 1e18} · block {balances.asOfBlock?.toString()}
+                  </p>
+                )}
+                {balances && !balances.ok && <p className="small" style={{ color: "#b3261e" }}>Could not read balances: {balances.error}</p>}
+              </dd>
+            </dl>
+          </div>
+
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>5. Choose the launch Config — the owner decision</h2>
+            <p className="small muted">
+              A Config fixes the launch economics: how many tokens sell, the 6.5 WETH
+              graduation target, who receives partner fees, the creator fee share, and
+              the migration (token-release) schedule. It cannot be changed after a
+              launch starts — choosing a Config IS choosing the recipients and the
+              release schedule. All five below were verified live and reconciled;
+              #171 is not qualified and cannot be selected.
+            </p>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr><th>Config</th><th>Destination</th><th>Sale tokens</th><th>Partner / fee recipient</th><th>Creator share</th><th>Live check</th><th>Select</th></tr>
+                </thead>
+                <tbody>
+                  {LIVE_CANDIDATES.map((c) => {
+                    const live = liveConfigs[c.configId];
+                    return (
+                      <tr key={c.configId}>
+                        <td><strong>#{c.configId}</strong></td>
+                        <td>{c.destination === "concentrated" ? "Concentrated (0)" : "Compounding (1)"}</td>
+                        <td className="num">{c.saleTokens}</td>
+                        <td className="mono small">{shortAddr(c.partner)}</td>
+                        <td className="num">{c.creatorShareOfNonProtocolBps / 100}%</td>
+                        <td className="small">
+                          {live?.ok && live.data
+                            ? `enabled: ${live.data.enabled ? "yes" : "no"} · threshold ${(Number(live.data.migrationQuoteThresholdRaw) / 1e18).toFixed(1)} WETH · block ${live.asOfBlock?.toString()}`
+                            : live && !live.ok
+                              ? `unavailable: ${live.error}`
+                              : "not checked yet"}
+                        </td>
+                        <td>
+                          {c.status === "not-qualified" ? (
+                            <span className="badge badge-danger">Not qualified</span>
+                          ) : (
+                            <button
+                              className={selectedConfig === c.configId ? "btn btn-primary" : "btn"}
+                              onClick={() => setSelectedConfigId(c.configId)}
+                            >
+                              {selectedConfig === c.configId ? "Selected" : "Select"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {LIVE_CANDIDATES.map((c) => (
+              <p key={c.configId} className="small muted">
+                <strong>#{c.configId}</strong> — {c.recommendation}
+              </p>
+            ))}
+            {selectedConfig !== null && (
+              <p>
+                <button className="btn" onClick={() => setSelectedConfigId(null)}>
+                  Clear selection
+                </button>
+              </p>
+            )}
+          </div>
+
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>6. Who receives fees, and the token-release schedule</h2>
+            <p>
+              Fees on a launch go to the addresses baked into the chosen Config:
+              the <strong>partner recipient</strong> receives the partner share and
+              the <strong>creator</strong> (the wallet that creates the launch)
+              receives the creator share shown above. The protocol share goes to the
+              Ammora fee policy.
+            </p>
+            <p>
+              The <strong>release schedule</strong> is the migration liquidity
+              distribution: part of the migration liquidity is unlocked for the
+              partner at graduation, part is permanently locked, and the rest vests
+              over time (cliff + periods) for partner and creator. The exact split
+              is per-Config and was validated with the SDK (
+              <span className="mono">validateDBCMigrationLiquidity</span> — valid for
+              #6, #21, #83, #169, #170, #171). The full per-Config numbers live in{" "}
+              <span className="mono">docs/graduation-policy-coverage.json</span>.
+            </p>
+            <p className="small muted">
+              If none of the five Configs fits (for example a different partner
+              address or a different vesting schedule is wanted), a NEW Config must
+              be registered on-chain — that is a separate owner approval and is not
+              part of this setup. No registration has been sent.
+            </p>
+          </div>
+
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Live Create readiness</h2>
+            {liveReady ? (
+              <p>
+                <span className="badge badge-graduated">Ready to preview a live launch</span>{" "}
+                TESTNET mode, wallet {shortAddress(wallet.address ?? "")} on GIWA Sepolia,
+                Config #{selectedConfig} selected. The Create page still only simulates
+                until a live create transaction is explicitly approved — no transaction
+                is sent from this screen.
+              </p>
+            ) : (
+              <p>
+                <span className="badge badge-muted">Live Create disabled</span>{" "}
+                {mode !== "testnet" && "Switch to TESTNET mode. "}
+                {mode === "testnet" && !wallet.connected && "Connect an injected wallet. "}
+                {mode === "testnet" && wallet.connected && !wallet.onGiwaSepolia && "Switch the wallet to GIWA Sepolia (91342). "}
+                {mode === "testnet" && wallet.connected && wallet.onGiwaSepolia && selectedConfig === null && "Select a Config above. "}
+              </p>
+            )}
+            <p className="small muted">
+              Still needed from the owner (separate actions, not done here): Advanced
+              Charts access, storage provider connection, faucet URL for test ETH,
+              Terms &amp; Privacy approval, and — only if a new Config is wanted —
+              Config registration approval.
+            </p>
+          </div>
+        </div>
+      )}
 
       {tab === "overview" && (
         <div>
@@ -146,25 +450,92 @@ function OperatorInner() {
               <dt>Target (raw)</dt><dd className="mono small">{STANDARD_PROPOSAL.targetRaw}</dd>
               <dt>Trigger</dt><dd>{STANDARD_PROPOSAL.trigger}</dd>
               <dt>Destination</dt><dd>{STANDARD_PROPOSAL.destination} (Concentrated)</dd>
-              <dt>Config ID</dt><dd>{STANDARD_PROPOSAL.configId}</dd>
-              <dt>Status</dt><dd><span className="badge badge-graduated">Ready</span></dd>
+              <dt>Config ID</dt><dd>{STANDARD_PROPOSAL.configId === null ? "None approved yet" : `#${STANDARD_PROPOSAL.configId}`}</dd>
+              <dt>Status</dt><dd><span className="badge badge-near">Proposed — no Config approved</span></dd>
             </dl>
             <p className="small muted">{STANDARD_PROPOSAL.note}</p>
+            <p>
+              <Link href="/operator?tab=setup" className="btn btn-primary">
+                Review and select a Config in Setup
+              </Link>
+            </p>
           </div>
           <div className="card">
-            <h2 style={{ marginTop: 0 }}>Test profiles</h2>
-            {TEST_PROFILES.map((p) => (
-              <div key={p.label}>
-                <p><strong>{p.label}</strong> — <span className="badge badge-near">Test only</span></p>
-                <p className="small muted">{p.note} Trigger: {p.trigger}</p>
-              </div>
+            <h2 style={{ marginTop: 0 }}>Live-verified candidates (6.5 WETH)</h2>
+            <p className="small muted">
+              Verified live on GIWA Sepolia at finalized block 43324417 (2026-12-08).
+              {mode === "testnet" ? " Re-checked live below when this tab loads." : " Switch to TESTNET mode to re-check them live from this page."}
+            </p>
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Config</th><th>Destination</th><th>Sale tokens</th><th>Partner</th><th>Creator share</th><th>Cliff fee</th><th>Live state</th></tr></thead>
+                <tbody>
+                  {LIVE_CANDIDATES.map((c) => {
+                    const live = liveConfigs[c.configId];
+                    return (
+                      <tr key={c.configId}>
+                        <td><strong>#{c.configId}</strong>{selectedConfig === c.configId ? " ✓" : ""}</td>
+                        <td>{c.destination === "concentrated" ? "Concentrated (0)" : "Compounding (1)"}</td>
+                        <td className="num">{c.saleTokens}</td>
+                        <td className="mono small">{shortAddr(c.partner)}</td>
+                        <td className="num">{c.creatorShareOfNonProtocolBps / 100}%</td>
+                        <td className="num">{c.cliffFeeBps / 100}%</td>
+                        <td className="small">
+                          {live?.ok && live.data
+                            ? `${live.data.enabled ? "enabled" : "DISABLED"} · ${(Number(live.data.migrationQuoteThresholdRaw) / 1e18).toFixed(1)} WETH · hash ${live.data.configHash.slice(0, 10)}… · block ${live.asOfBlock?.toString()}`
+                            : live && !live.ok
+                              ? `unavailable: ${live.error}`
+                              : "not checked yet"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {LIVE_CANDIDATES.map((c) => (
+              <p key={c.configId} className="small muted">
+                <strong>#{c.configId}</strong> — {c.recommendation}
+              </p>
             ))}
+            {mode === "testnet" && (
+              <button className="btn" onClick={() => { void loadDeployment(); void loadLiveConfigs(); }}>
+                Re-check live now
+              </button>
+            )}
+          </div>
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Test profiles (live Configs #10 / #11)</h2>
+            {TEST_PROFILES.map((p) => {
+              const live = p.configId === null ? undefined : liveConfigs[p.configId];
+              return (
+                <div key={p.label}>
+                  <p><strong>{p.label}</strong> — <span className="badge badge-near">Test only</span></p>
+                  <p className="small muted">
+                    {p.note} Trigger: {p.trigger}{" "}
+                    {live?.ok && live.data ? `Live: ${live.data.enabled ? "enabled" : "disabled"}, threshold ${(Number(live.data.migrationQuoteThresholdRaw) / 1e18).toFixed(4)} WETH, block ${live.asOfBlock?.toString()}.` : ""}
+                  </p>
+                </div>
+              );
+            })}
           </div>
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Blocked config</h2>
             <p><strong>Config #{BLOCKED_CONFIG.configId} — Blocked</strong> <span className="badge badge-danger">Blocked</span></p>
             <p className="small mono">Registry {shortAddr(BLOCKED_CONFIG.registry)} · {BLOCKED_CONFIG.hash.slice(0, 18)}…</p>
             <p>{BLOCKED_CONFIG.reason}</p>
+            {(() => {
+              const live = liveConfigs[6];
+              if (live?.ok && live.data) {
+                return (
+                  <p className="small">
+                    Live check: enabled: {live.data.enabled ? "yes" : "no"} · threshold {(Number(live.data.migrationQuoteThresholdRaw) / 1e18).toFixed(2)} WETH · hash matches brief: {live.data.configHash.toLowerCase() === BLOCKED_CONFIG.hash.toLowerCase() ? "yes" : "NO"} · block {live.asOfBlock?.toString()}
+                  </p>
+                );
+              }
+              if (live && !live.ok) return <p className="small" style={{ color: "#b3261e" }}>Live check unavailable: {live.error}</p>;
+              return null;
+            })()}
           </div>
         </div>
       )}
@@ -191,15 +562,85 @@ function OperatorInner() {
       )}
 
       {tab === "data" && (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}>Data health (fixture index)</h2>
-          <dl className="kv">
-            <dt>Last indexed block</dt><dd className="mono">41,665,456</dd>
-            <dt>Status</dt><dd><span className="badge badge-graduated">Indexed</span></dd>
-            <dt>Lag note</dt><dd>Fixture index is a fixed snapshot as of 2026-12-07 14:00 UTC. In live mode this would show the live indexer lag; in DEMO the snapshot does not advance.</dd>
-            <dt>Tokens indexed</dt><dd>{TOKENS.length}</dd>
-            <dt>Activity entries</dt><dd>{ACTIVITY.length}</dd>
-          </dl>
+        <div>
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Live chain (TESTNET)</h2>
+            {mode !== "testnet" ? (
+              <p className="small muted">
+                Switch to TESTNET mode (top bar) to read the live chain. In DEMO this
+                section shows the fixture index only.
+              </p>
+            ) : deploymentLoading ? (
+              <p className="muted">Reading GIWA Sepolia via the Ammora SDK…</p>
+            ) : deployment?.ok && deployment.data ? (
+              <dl className="kv">
+                <dt>Chain</dt><dd>GIWA Sepolia ({deployment.data.chainId})</dd>
+                <dt>Finalized block</dt><dd className="mono">{deployment.data.finalizedBlock.toString()}</dd>
+                <dt>Registry</dt><dd className="mono small">{deployment.data.registry}</dd>
+                <dt>Core contracts verified</dt><dd><span className="badge badge-graduated">Verified at block {deployment.data.finalizedBlock.toString()}</span></dd>
+                <dt>Next Config ID</dt><dd className="mono">{deployment.data.nextConfigId.toString()} (171 configs registered)</dd>
+                <dt>Factory</dt><dd className="mono small">{deployment.data.factory}</dd>
+                <dt>Fee policy</dt><dd className="mono small">{deployment.data.feePolicy}</dd>
+                <dt>Graduation adapter</dt><dd className="mono small">{deployment.data.graduationAdapter}</dd>
+                <dt>Quote token</dt><dd>{deployment.data.quoteToken.name} ({deployment.data.quoteToken.symbol}, {deployment.data.quoteToken.decimals} decimals) <span className="mono small">{deployment.data.quoteToken.address}</span></dd>
+                <dt>Fetched at</dt><dd className="small muted">{deployment.fetchedAt}</dd>
+              </dl>
+            ) : deployment && !deployment.ok ? (
+              <p style={{ color: "#b3261e" }}>Live read failed: {deployment.error}. The fixture index below is NOT live data — do not treat it as current chain state.</p>
+            ) : (
+              <p className="muted">Live data not loaded yet.</p>
+            )}
+            {mode === "testnet" && (
+              <button className="btn" onClick={() => void loadDeployment()} disabled={deploymentLoading}>
+                {deploymentLoading ? "Reading…" : "Refresh live data"}
+              </button>
+            )}
+          </div>
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Live curve lookup</h2>
+            <p className="small muted">
+              Read the live state of any Ammora V4 launch curve by address (read-only).
+              The affected KILN curve is prefilled.
+            </p>
+            <input
+              className="input"
+              style={{ width: "100%", maxWidth: 480 }}
+              value={curveAddress}
+              onChange={(e) => setCurveAddress(e.target.value)}
+              aria-label="Curve address"
+            />{" "}
+            <button className="btn" onClick={() => void loadCurve()} disabled={mode !== "testnet" || curveLoading}>
+              {curveLoading ? "Reading…" : "Read curve state"}
+            </button>
+            {mode !== "testnet" && <p className="small muted">Switch to TESTNET mode to read live curve state.</p>}
+            {curve?.ok && curve.data && (
+              <dl className="kv" style={{ marginTop: 12 }}>
+                <dt>Config</dt><dd>#{curve.data.configId}</dd>
+                <dt>Status</dt><dd><span className="badge badge-ready">{curve.data.statusLabel}</span> (status {curve.data.status})</dd>
+                <dt>Base token</dt><dd className="mono small">{curve.data.baseToken}</dd>
+                <dt>Quote token</dt><dd className="mono small">{curve.data.quoteToken}</dd>
+                <dt>Creator</dt><dd className="mono small">{curve.data.creator}</dd>
+                <dt>Base reserve</dt><dd className="mono">{curve.data.baseReserveRaw} raw units</dd>
+                <dt>Quote reserve</dt><dd className="mono">{curve.data.quoteReserveRaw} raw units ({(Number(curve.data.quoteReserveRaw) / 1e18).toFixed(4)} WETH)</dd>
+                <dt>Migration quote threshold</dt><dd className="mono">{curve.data.migrationQuoteThresholdRaw} raw units</dd>
+                <dt>Canonical pool</dt><dd className="mono small">{curve.data.canonicalPool === "0x0000000000000000000000000000000000000000" ? "none (not migrated)" : curve.data.canonicalPool}</dd>
+                <dt>Partner recipient</dt><dd className="mono small">{curve.data.partnerRecipient}</dd>
+                <dt>Fee vault</dt><dd className="mono small">{curve.data.feeVault}</dd>
+                <dt>As of block</dt><dd className="mono">{curve.data.asOfBlock.toString()}</dd>
+              </dl>
+            )}
+            {curve && !curve.ok && <p style={{ color: "#b3261e" }}>Could not read this curve: {curve.error}</p>}
+          </div>
+          <div className="card">
+            <h2 style={{ marginTop: 0 }}>Data health (fixture index)</h2>
+            <dl className="kv">
+              <dt>Last indexed block</dt><dd className="mono">41,665,456</dd>
+              <dt>Status</dt><dd><span className="badge badge-graduated">Indexed</span></dd>
+              <dt>Lag note</dt><dd>Fixture index is a fixed snapshot as of 2026-12-07 14:00 UTC. In live mode this would show the live indexer lag; in DEMO the snapshot does not advance.</dd>
+              <dt>Tokens indexed</dt><dd>{TOKENS.length}</dd>
+              <dt>Activity entries</dt><dd>{ACTIVITY.length}</dd>
+            </dl>
+          </div>
         </div>
       )}
 
