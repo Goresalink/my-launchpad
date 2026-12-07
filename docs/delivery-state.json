@@ -72,7 +72,7 @@
   },
   "state": "STAGE2_LIVE_READS",
   "tokens": 12,
-  "updated": "2026-12-08T02:00:00+07:00",
+  "updated": "2026-12-08T02:30:00+07:00",
   "verified": {
     "build": "pass (next build, all 27 routes + 3 api routes)",
     "dynamicRoutes200": [
@@ -120,18 +120,20 @@
     "publicPages": "LIVE 8 Dec ~01:45 WIB: https://goresalink.github.io/my-launchpad/ — home 200 (x3 probes), /create/ 200, /operator/ 200, /terminal/ 200, /launch/91342/0x0000000000000000000000000000000000001001/ 200; JS/CSS chunks under /my-launchpad/_next/ 200 after .nojekyll fix (Jekyll was ignoring _next/); Pages status 'built'; curl verification only, no live-browser click-through"
   },
   "publicPreview": {
-    "status": "LIVE",
+    "status": "REPUBLISH_PENDING_PAGES_BUILD",
     "host": "GitHub Pages (static export)",
     "url": "https://goresalink.github.io/my-launchpad/",
     "repo": "Goresalink/my-launchpad",
-    "sourceCommit": "f1b187f",
-    "ghPagesCommit": "7785164",
-    "publishedAt": "2026-12-08 ~01:45 WIB",
+    "sourceCommit": "82ece86",
+    "ghPagesCommit": "567a026",
+    "publishedAt": "Stage 1 LIVE 2026-12-08 ~01:45 WIB; Stage 2 export pushed to gh-pages 2026-12-08 ~02:17 WIB (commit 567a026, 315 files, .nojekyll present, TESTNET marker in out/index.html and out/operator/index.html)",
     "steps": [
-      "git commit + push source to origin main (f1b187f) — OK",
-      "static export copied to gh-pages branch via worktree and pushed — OK",
-      "Pages enable API returned 409 'already enabled' — GET confirmed source gh-pages, path /, status building then built",
-      "Initial verify: HTML pages 200 but JS/CSS chunks 404 — root cause: GitHub Pages Jekyll ignores _next/; fixed by adding empty .nojekyll to gh-pages (7785164); chunks then 200"
+      "Stage 2 republish approved by owner 8 Dec 02:16 WIB ('Gas publish ulang ke GitHub Pages')",
+      "Static export copied to gh-pages branch via worktree /tmp/ml-gh-pages and pushed — OK (7785164..567a026, working tree clean)",
+      "GitHub Pages build for 567a026 STUCK in status 'building' with error.message null, duration 0, updated_at unchanged since 19:17:06Z — prior builds for this repo finished in 19s and 37s; export is only 4.5 MB / 334 files, largest chunk 456K, no symlinks, so nothing in the content explains the stall",
+      "Rebuild requested via POST pages/builds API — new build record created 19:25:58Z, also stuck in 'building' with no error",
+      "Live site verified by curl during the stall: homepage 200, /operator/ 200, but served HTML still carries the Stage 1 build id (wTwOaP1ah8L3hEeUdmv2o) and TESTNET count 0 — the public preview still serves Stage 1 until the Pages build completes",
+      "RE-VERIFY NEEDED: check Pages build status and re-curl the public URL for the Stage 2 build id (tS_QuZKDR1oT9oXOzSuir) and TESTNET marker; no further push needed unless the build errors"
     ],
     "limitations": [
       "Static only: /api/upload and /api/metadata do not run on Pages; Create upload falls back to browser-local draft preview with an honest notice",
