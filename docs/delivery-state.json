@@ -5,7 +5,6 @@
     "api/metadata"
   ],
   "blockers": [
-    "Public preview URL — BLOCKED (see publicPreview): no-account tunnels fail behind this VM egress proxy; no hosting account connected.",
     "Advanced Charts access (license + datafeed) — see SETUP_REQUIRED.md",
     "Storage provider connection (Cloudinary/Supabase/Pinata) — see SETUP_REQUIRED.md",
     "Live testnet Config registration + wallet connection — see SETUP_REQUIRED.md",
@@ -30,7 +29,7 @@
   "name": "My Launchpad",
   "nextStep": "Stage 2: owner reviews the local preview, then provides Advanced Charts access, storage provider choice + credentials (via secure vault), testnet Config details, faucet URL, and Terms/Privacy approval.",
   "notClaimed": [
-    "No deployment",
+    "Public preview is a static GitHub Pages export (DEMO only) — not a full hosted deployment with APIs/storage/workers; upload/metadata APIs do not run there",
     "No mainnet readiness",
     "No live flow passed",
     "No live-browser click-through (subagent has no live browser; curl verification only)",
@@ -47,9 +46,9 @@
   },
   "port": 3000,
   "preview": {
-    "note": "Localhost only. No public URL exists; do not invent one.",
-    "public": false,
-    "url": "http://127.0.0.1:3000"
+    "note": "Static export on GitHub Pages (public). Local dev at http://127.0.0.1:3000 still has the working /api/* routes.",
+    "public": true,
+    "url": "https://goresalink.github.io/my-launchpad/"
   },
   "project": "my-launchpad",
   "projectDir": "/home/hatch/workspace/my-launchpad",
@@ -65,7 +64,7 @@
   },
   "state": "LOCAL_REVIEW_READY",
   "tokens": 12,
-  "updated": "2026-12-07T25:07:00+07:00",
+  "updated": "2026-12-08T01:47:00+07:00",
   "verified": {
     "build": "pass (next build, all 27 routes + 3 api routes)",
     "dynamicRoutes200": [
@@ -107,20 +106,28 @@
     ],
     "typecheck": "pass (npx tsc --noEmit, exit 0)",
     "uploadApi": "POST /api/upload valid PNG -> 200 {ok, url}; invalid txt -> rejected; file served after restart",
-    "productionBuild": "pass (next build 8 Dec ~01:07 WIB, 27 routes + 3 API routes; deploy-ready, awaiting hosting connection)"
+    "productionBuild": "pass (next build 8 Dec ~01:07 WIB, 27 routes + 3 API routes; deploy-ready, awaiting hosting connection)",
+    "publicPages": "LIVE 8 Dec ~01:45 WIB: https://goresalink.github.io/my-launchpad/ — home 200 (x3 probes), /create/ 200, /operator/ 200, /terminal/ 200, /launch/91342/0x0000000000000000000000000000000000001001/ 200; JS/CSS chunks under /my-launchpad/_next/ 200 after .nojekyll fix (Jekyll was ignoring _next/); Pages status 'built'; curl verification only, no live-browser click-through"
   },
   "publicPreview": {
-    "status": "BLOCKED",
-    "attemptedAt": "2026-12-08 ~01:05 WIB",
-    "attempts": [
-      "cloudflared quick tunnel: FAILED — TLS handshake error to api.trycloudflare.com; direct egress blocked (curl --noproxy 000); POST to the API via the egress proxy returns 403 Your request was blocked",
-      "localtunnel (npx): FAILED — undici ProxyAgent rejects the request (Host header must match proxy authority hatch-egress-proxy:3128); retried 50x, never connected",
-      "netlify CLI: not installed; no Netlify login/config exists",
-      "vercel CLI: /opt/hatch/bin/vercel is a Muse connector wrapper, not the deploy CLI; connector status not_connected",
-      "cloudflare connector: not_connected; tailscale: not connected",
-      "gh CLI: logged in as Goresalink (GitHub Pages static export possible but needs code changes: output export + generateStaticParams + API routes disabled)"
+    "status": "LIVE",
+    "host": "GitHub Pages (static export)",
+    "url": "https://goresalink.github.io/my-launchpad/",
+    "repo": "Goresalink/my-launchpad",
+    "sourceCommit": "f1b187f",
+    "ghPagesCommit": "7785164",
+    "publishedAt": "2026-12-08 ~01:45 WIB",
+    "steps": [
+      "git commit + push source to origin main (f1b187f) — OK",
+      "static export copied to gh-pages branch via worktree and pushed — OK",
+      "Pages enable API returned 409 'already enabled' — GET confirmed source gh-pages, path /, status building then built",
+      "Initial verify: HTML pages 200 but JS/CSS chunks 404 — root cause: GitHub Pages Jekyll ignores _next/; fixed by adding empty .nojekyll to gh-pages (7785164); chunks then 200"
     ],
-    "nextOwnerAction": "Connect ONE hosting account (Vercel, Netlify, or Cloudflare — via the connector link the agent will show), or approve the GitHub Pages static-export route (upload/metadata APIs will not work there), or connect Tailscale for a private phone-openable URL.",
-    "note": "Production build passes (next build, 27 routes + 3 API routes) — the app is deploy-ready; only the hosting connection is missing. No public URL exists yet; do not invent one."
+    "limitations": [
+      "Static only: /api/upload and /api/metadata do not run on Pages; Create upload falls back to browser-local draft preview with an honest notice",
+      "DEMO mode, 12 fictional tokens, sample data only, no wallet, no transactions",
+      "Local dev preview (http://127.0.0.1:3000) keeps full APIs"
+    ],
+    "note": "Earlier tunnel attempts failed (egress proxy blocks Cloudflare quick tunnel and localtunnel); GitHub Pages was the owner-chosen route (approved 8 Dec 01:08 WIB), publish approved 8 Dec 01:42 WIB."
   }
 }

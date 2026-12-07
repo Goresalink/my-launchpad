@@ -22,38 +22,27 @@ It is **not** a public website link — opening it from your phone will not
 work unless your operator makes it reachable another way. Ask your operator
 about that before sharing the link with anyone.
 
-## Public preview — status 8 December 2026
+## Public preview — LIVE on GitHub Pages (8 December 2026)
 
-You asked for a public link you can open from your phone. Your operator
-tried on 8 December 2026 (~01:05 WIB) and **there is no public link yet**:
+You asked for a public link you can open from your phone — **here it is:**
 
-- The two no-account tunnel services (Cloudflare quick tunnel and
-  localtunnel) both fail from this computer, because its internet access
-  goes through a restricted proxy: Cloudflare's tunnel service blocks the
-  request, and localtunnel trips over the proxy settings. This is a limit
-  of this computer's network, not of the website — the website itself is
-  ready to be published (a production build passes cleanly).
-- No hosting account is connected yet: not Vercel, not Netlify, not
-  Cloudflare. Connecting one is a one-time tap on a login screen on your
-  phone — your operator will show you the link when you choose this.
+**https://goresalink.github.io/my-launchpad/**
 
-**What you need to do (pick one):**
+Open it in your phone's browser. It is the same DEMO preview as the local
+one: 12 fictional tokens, sample data only, no wallet, no real transactions.
 
-1. **Connect a hosting account** (recommended) — Vercel, Netlify or
-   Cloudflare. Your operator will show you the connect link; once it is
-   connected, the operator deploys the preview and gives you a permanent
-   public link. Uploads and the full demo keep working there.
-2. **Publish a simpler static copy on GitHub Pages** — no new account
-   needed, but the image-upload and metadata features will not work in
-   that copy (they need a running server), and some pages that need an
-   address you type in will be limited. Only if you say yes to this
-   trade-off.
-3. **Connect Tailscale** — gives you a private link only you (and devices
-   on your Tailscale network) can open from your phone. Also a one-time
-   login on your phone.
+**Two limits of this public copy (please read):**
 
-Until one of these is done, the preview stays reachable only at
-http://127.0.0.1:3000 on this computer.
+- **Image upload does not work here.** On the Create page, uploading a
+  picture falls back to a browser-local preview and tells you so — the
+  upload and metadata features need a running server, and GitHub Pages is
+  static hosting. If you want uploads to work in public, the next step is
+  a hosted deployment (Vercel, Netlify or Cloudflare) — ask your operator.
+- **It is a DEMO, not a live service.** Nothing here creates a real token,
+  takes real money, or connects to a real wallet.
+
+The local preview on this computer (http://127.0.0.1:3000) still works and
+still has the full upload/metadata features. Both show the same DEMO data.
 
 ## What you can click
 
